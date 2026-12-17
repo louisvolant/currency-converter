@@ -1,5 +1,4 @@
-// app/Footer.tsx
-'use client';
+// src/Footer.tsx
 
 import { Fragment } from 'react';
 import { footerLinks } from './links';

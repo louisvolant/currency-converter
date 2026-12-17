@@ -112,7 +112,7 @@ test.describe('Currency Converter', () => {
     await expect(portfolioLink).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
-  test('serves valid PWA manifest and registers active Serwist service worker', async ({ page, request }) => {
+  test('serves valid PWA manifest and registers active service worker', async ({ page, request }) => {
     const manifestRes = await request.get('/manifest.json');
     expect(manifestRes.ok()).toBeTruthy();
     const manifest = await manifestRes.json();

@@ -1,5 +1,4 @@
-// src/app/components/CurrencyAdder.tsx
-'use client';
+// src/components/CurrencyAdder.tsx
 
 import { useCurrency } from '../context/CurrencyContext';
 import { X, Search } from 'lucide-react';

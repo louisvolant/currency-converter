@@ -1,6 +1,6 @@
 # 🚀 Currency Converter
 
-A multi-currency converter application, built using **Next.js 16 (App Router)**, **React 19**, and **Tailwind CSS 4**.
+A multi-currency converter application, built using **Vite 8**, **React 19**, and **Tailwind CSS 4**.
 
 The application focuses on a clean, dynamic, and type-safe approach to handling financial data conversions with a mobile-first PWA experience.
 
@@ -22,16 +22,16 @@ The application focuses on a clean, dynamic, and type-safe approach to handling 
   * **Flag Integration:** Uses the `flag-icons` library for instant visual identification of currencies.
   * **Refined Inputs:** Features right-aligned numeric inputs, "Clear" (X) buttons, and responsive layouts for mobile use.
   * **Responsive Footer:** Streamlined footer with semantic `Personal Page · Portfolio` navigation links, theme toggle, and mobile safe-area inset support.
-* **PWA Ready & Zoom Locked:** Configured with `@serwist/next` (`app/sw.ts`) for installation on iOS and Android with offline data support. Includes comprehensive zoom prevention (viewport scale locks, WebKit gesture cancellation, and `touch-action` controls) for a native app feel.
+* **PWA Ready & Zoom Locked:** Configured with `vite-plugin-pwa` for installation on iOS and Android with offline data support. Includes comprehensive zoom prevention (viewport scale locks, WebKit gesture cancellation, and `touch-action` controls) for a native app feel.
 * **Dark Mode Support:** Full dark/light mode synchronization via React Context and Tailwind CSS 4.
 
 ---
 
 ## ⚙️ Technologies
 
-* **Framework:** Next.js 16 (App Router, Static HTML Export)
+* **Build Tool:** Vite 8 (Rolldown)
 * **UI Library:** React 19
-* **Styling:** Tailwind CSS 4
+* **Styling:** Tailwind CSS 4 (`@tailwindcss/vite`)
 * **Drag & Drop:** `@dnd-kit/core` & `@dnd-kit/sortable`
 * **Language:** TypeScript
 * **State Management:** React Context API
@@ -51,34 +51,31 @@ The application maintains a whitelist of valid ISO 4217 codes. During the fetch 
 To maintain compatibility with PWA scrolling, the Drag & Drop functionality utilizes a **Touch Sensor** with a 250ms activation delay. This prevents accidental drags while scrolling through the list on mobile devices.
 
 ### IndexedDB Storage
-Exchange rates and custom currency lists are stored using IndexedDB via `idb` (`lib/currencyDB.ts`). This avoids WebKit's aggressive `localStorage` eviction on iOS home-screen PWAs and keeps user order and values safe across app restarts.
+Exchange rates and custom currency lists are stored using IndexedDB via `idb` (`src/lib/currencyDB.ts`). This avoids WebKit's aggressive `localStorage` eviction on iOS home-screen PWAs and keeps user order and values safe across app restarts.
 
 ### PWA Zoom Prevention
 To provide a native application feel and prevent accidental zooming while interacting with inputs or scrolling:
-* **Viewport Lock:** `maximumScale: 1` and `userScalable: false` in Next.js `viewport` configuration (`app/layout.tsx`).
+* **Viewport Lock:** `maximum-scale=1.0` and `user-scalable=no` in `index.html`.
 * **Touch Action:** `touch-action: pan-x pan-y` in CSS on `html, body` disables browser-level double-tap zoom while retaining smooth vertical and horizontal panning.
-* **Gesture Cancellation:** Client-side event listeners in `ClientThemeWrapper.tsx` intercept `gesturestart`, `gesturechange`, multi-touch moves (`touches.length > 1`), and `ctrl + wheel` trackpad pinch gestures.
+* **Gesture Cancellation:** Client-side event listeners in `src/components/ClientThemeWrapper.tsx` intercept `gesturestart`, `gesturechange`, multi-touch moves (`touches.length > 1`), and `ctrl + wheel` trackpad pinch gestures.
 * **Input Sizing:** Inputs are styled with at least 16px font-size (`text-base` / `text-lg`) to prevent iOS Safari auto-zooming on focus.
 
 ---
 
 ## ☁️ Deployment to Cloudflare Pages
 
-The application builds as a static export into the `out/` directory.
+The application builds as a static bundle into the `dist/` directory.
 
 ### Method 1: Git Integration (Cloudflare Pages Dashboard)
 
 1. In the [Cloudflare Dashboard](https://dash.cloudflare.com/), navigate to **Compute (Workers & Pages)** > **Pages** > **Connect to Git**.
 2. Select your repository (`currency-converter`).
 3. Configure build settings:
-   * **Framework preset:** `None`
+   * **Framework preset:** `Vite`
    * **Root directory:** `/` *(leave empty)*
    * **Build command:** `npm run build`
-   * **Build output directory:** `out`
+   * **Build output directory:** `dist`
 4. Node version is automatically detected from `.node-version` (`24`).
-
-> [!IMPORTANT]
-> Always set **Build command** to `npm run build` rather than `npx next build`. Next.js 16 defaults to Turbopack, whereas `@serwist/next` webpack integration (`next build --webpack`) is configured in `npm run build`.
 
 ### Method 2: Direct Upload via Wrangler CLI
 
@@ -86,14 +83,14 @@ Build and deploy directly with Wrangler:
 
 ```bash
 npm run build
-npx wrangler pages deploy out --project-name=currency-converter
+npx wrangler pages deploy dist --project-name=currency-converter
 ```
 
 ### Static Headers & PWA Caching
 
-Custom headers are defined in `public/_headers` and automatically exported to `out/_headers`. Cloudflare Pages applies them directly:
-* Disables caching for `sw.js` so PWA service worker updates are picked up immediately.
-* Sets long-term immutable caching (`Cache-Control: max-age=31536000, immutable`) for static assets under `/_next/static/`.
+Custom headers are defined in `public/_headers` and automatically copied to `dist/_headers`. Cloudflare Pages applies them directly:
+* Disables caching for `sw.js` and Workbox runtime scripts so PWA service worker updates are picked up immediately.
+* Sets long-term immutable caching (`Cache-Control: max-age=31536000, immutable`) for hashed Vite assets under `/assets/`.
 
 ---
 
@@ -133,7 +130,7 @@ npm run build
 
 ### End-to-End Tests (Playwright)
 
-Build the static export first, then run the Playwright E2E suite against `out/`:
+Build the production bundle first, then run the Playwright E2E suite against `dist/`:
 
 ```bash
 npm run build

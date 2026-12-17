@@ -10,11 +10,8 @@
 /playwright-report/
 /test-results/
 
-# next.js
-/.next/
-/out/
-
-# production
+# build output
+/dist/
 /build
 
 # misc

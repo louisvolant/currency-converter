@@ -1,5 +1,4 @@
-// frontend/src/app/components/ClientThemeWrapper.tsx
-'use client';
+// src/components/ClientThemeWrapper.tsx
 import { ReactNode, useEffect } from 'react';
 
 export default function ClientThemeWrapper({ children }: { children: ReactNode }) {
@@ -29,10 +28,12 @@ export default function ClientThemeWrapper({ children }: { children: ReactNode }
     document.addEventListener('touchmove', handleTouchMove, { passive: false });
     window.addEventListener('wheel', handleWheel, { passive: false });
 
-    // Auto-reload on service worker update
+    // Auto-reload only when an existing service worker is replaced by a newer version
     let refreshing = false;
+    const hadController =
+      'serviceWorker' in navigator && Boolean(navigator.serviceWorker.controller);
     const handleControllerChange = () => {
-      if (!refreshing) {
+      if (hadController && !refreshing) {
         refreshing = true;
         window.location.reload();
       }
@@ -47,6 +48,9 @@ export default function ClientThemeWrapper({ children }: { children: ReactNode }
       document.removeEventListener('gestureend', handleGesture);
       document.removeEventListener('touchmove', handleTouchMove);
       window.removeEventListener('wheel', handleWheel);
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange);
+      }
     };
   }, []);
 

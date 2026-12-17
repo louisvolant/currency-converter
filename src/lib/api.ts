@@ -1,5 +1,5 @@
-// frontend/src/lib/api.ts
-import { ISO_FIAT_CURRENCIES } from '../app/utils/currencyData';
+// src/lib/api.ts
+import { ISO_FIAT_CURRENCIES } from '../utils/currencyData';
 
 // Define the structure of the response from frankfurter.dev (old API)
 interface FrankfurterResponse {

@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 const PORT = Number(process.env.PORT || 3101);
-const OUT_DIR = path.resolve(process.cwd(), 'out');
+const DIST_DIR = path.resolve(process.cwd(), 'dist');
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -21,7 +21,7 @@ const MIME_TYPES = {
 
 const server = http.createServer(async (req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
-  let filePath = path.join(OUT_DIR, urlPath === '/' ? 'index.html' : urlPath);
+  let filePath = path.join(DIST_DIR, urlPath === '/' ? 'index.html' : urlPath);
 
   try {
     let stat = await fs.stat(filePath).catch(() => null);
@@ -30,11 +30,8 @@ const server = http.createServer(async (req, res) => {
       stat = await fs.stat(filePath).catch(() => null);
     }
     if (!stat) {
-      // Fallback to 404.html when present in static export
-      const notFoundPath = path.join(OUT_DIR, '404.html');
-      const notFound = await fs.readFile(notFoundPath).catch(() => null);
-      res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(notFound || 'Not Found');
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Not Found');
       return;
     }
 
@@ -50,5 +47,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`Static export server listening on http://127.0.0.1:${PORT}`);
+  console.log(`Static dist server listening on http://127.0.0.1:${PORT}`);
 });

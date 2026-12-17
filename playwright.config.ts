@@ -17,7 +17,7 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: `node scripts/serve-out.mjs`,
+    command: `node scripts/serve-dist.mjs`,
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 30_000,

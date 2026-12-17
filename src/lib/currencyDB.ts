@@ -1,6 +1,6 @@
 // frontend/lib/currencyDB.ts
 import { openDB, DBSchema } from 'idb';
-import { CurrencyLine, CachedRates } from '../app/utils/types';
+import { CurrencyLine, CachedRates } from '../utils/types';
 
 interface CurrencyDB extends DBSchema {
   currencyLines: {

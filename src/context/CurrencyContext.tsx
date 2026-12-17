@@ -1,5 +1,4 @@
-// frontend/src/app/context/CurrencyContext.tsx
-'use client';
+// src/context/CurrencyContext.tsx
 
 import React, { createContext, useState, useContext, useEffect, ReactNode } from 'react';
 import { CurrencyLine, CurrencyContextType, CachedRates } from '../utils/types';

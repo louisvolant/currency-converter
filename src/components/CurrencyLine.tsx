@@ -1,5 +1,4 @@
-// frontend/src/app/components/CurrencyLine.tsx
-'use client';
+// src/components/CurrencyLine.tsx
 
 import React from 'react';
 import { useCurrency } from '../context/CurrencyContext';
