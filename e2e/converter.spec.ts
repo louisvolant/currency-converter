@@ -112,6 +112,26 @@ test.describe('Currency Converter', () => {
     await expect(portfolioLink).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
+  test('keeps page pinch-zoom accessible while preventing auto-zoom on numeric inputs', async ({ page }) => {
+    await page.goto('/');
+
+    const viewportContent = await page.locator('meta[name="viewport"]').getAttribute('content');
+    expect(viewportContent).toBeTruthy();
+    expect(viewportContent).not.toContain('user-scalable=no');
+    expect(viewportContent).not.toContain('maximum-scale=1');
+
+    const eurInput = page.getByLabel('Value for EUR');
+    const styles = await eurInput.evaluate((el) => {
+      const computed = window.getComputedStyle(el);
+      return {
+        fontSize: parseFloat(computed.fontSize),
+        touchAction: computed.touchAction,
+      };
+    });
+    expect(styles.fontSize).toBeGreaterThanOrEqual(16);
+    expect(styles.touchAction).toBe('manipulation');
+  });
+
   test('serves valid PWA manifest and registers active service worker', async ({ page, request }) => {
     const manifestRes = await request.get('/manifest.json');
     expect(manifestRes.ok()).toBeTruthy();

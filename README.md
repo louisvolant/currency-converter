@@ -22,7 +22,7 @@ The application focuses on a clean, dynamic, and type-safe approach to handling 
   * **Flag Integration:** Uses the `flag-icons` library for instant visual identification of currencies.
   * **Refined Inputs:** Features right-aligned numeric inputs, "Clear" (X) buttons, and responsive layouts for mobile use.
   * **Responsive Footer:** Streamlined footer with semantic `Personal Page · Portfolio` navigation links, theme toggle, and mobile safe-area inset support.
-* **PWA Ready & Zoom Locked:** Configured with `vite-plugin-pwa` for installation on iOS and Android with offline data support. Includes comprehensive zoom prevention (viewport scale locks, WebKit gesture cancellation, and `touch-action` controls) for a native app feel.
+* **PWA Ready & Accessible Zoom:** Configured with `vite-plugin-pwa` for installation on iOS and Android with offline data support. Keeps page pinch-to-zoom enabled for accessibility while preventing iOS input auto-zoom (numeric inputs ≥ 16px with `touch-action: manipulation`).
 * **Dark Mode Support:** Full dark/light mode synchronization via React Context and Tailwind CSS 4.
 
 ---
@@ -53,11 +53,10 @@ To maintain compatibility with PWA scrolling, the Drag & Drop functionality util
 ### IndexedDB Storage
 Exchange rates and custom currency lists are stored using IndexedDB via `idb` (`src/lib/currencyDB.ts`). This avoids WebKit's aggressive `localStorage` eviction on iOS home-screen PWAs and keeps user order and values safe across app restarts.
 
-### PWA Zoom Prevention
-To provide a native application feel and prevent accidental zooming while interacting with inputs or scrolling:
-* **Viewport Lock:** `maximum-scale=1.0` and `user-scalable=no` in `index.html`.
-* **Touch Action:** `touch-action: pan-x pan-y` in CSS on `html, body` disables browser-level double-tap zoom while retaining smooth vertical and horizontal panning.
-* **Gesture Cancellation:** Client-side event listeners in `src/components/ClientThemeWrapper.tsx` intercept `gesturestart`, `gesturechange`, multi-touch moves (`touches.length > 1`), and `ctrl + wheel` trackpad pinch gestures.
+### Accessible Input Zoom Handling
+To preserve pinch-to-zoom accessibility while preventing accidental auto-zoom when focusing inputs on mobile:
+* **Accessible Viewport:** `index.html` omits `user-scalable=no` and `maximum-scale=1.0`, keeping native page zoom enabled.
+* **Numeric Input Touch Action:** `input[type='number']` uses `touch-action: manipulation` in `src/index.css` to suppress double-tap zoom only on numeric inputs.
 * **Input Sizing:** Inputs are styled with at least 16px font-size (`text-base` / `text-lg`) to prevent iOS Safari auto-zooming on focus.
 
 ---

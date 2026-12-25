@@ -21,7 +21,11 @@ html, body {
   min-height: -webkit-fill-available;
   margin: 0;
   padding: 0;
-  touch-action: pan-x pan-y;
+}
+
+/* Disable double-tap zoom only on numeric inputs while keeping page pinch-zoom accessible */
+input[type='number'] {
+  touch-action: manipulation;
 }
 
 html.dark {
