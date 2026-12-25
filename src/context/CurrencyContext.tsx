@@ -1,10 +1,10 @@
 // src/context/CurrencyContext.tsx
 
 import React, { createContext, useState, useContext, useEffect, useCallback, useRef, ReactNode } from 'react';
-import { CurrencyLine, CurrencyContextType, CachedRates } from '../utils/types';
+import { CurrencyLine, CurrencyContextType, CachedRates, RatePoint } from '../utils/types';
 import {
-    fetchExchangeRatesFawazahmed0
-    // fetchExchangeRatesFrankFurterDev // to be used if we want to use FrankFurterDev
+  fetchExchangeRatesFawazahmed0,
+  fetchHistoricalRatesFrankfurter,
 } from '@/lib/api';
 import { arrayMove } from '@dnd-kit/sortable';
 import {
@@ -12,6 +12,8 @@ import {
   saveCurrencyLines,
   loadRatesCache,
   saveRatesCache,
+  loadHistoryCache,
+  saveHistoryCache,
 } from '@/lib/currencyDB';
 
 // Initialize the context with undefined or null, and use a type assertion
@@ -61,10 +63,15 @@ export const CurrencyProvider = ({ children }: { children: ReactNode }) => {
   const [exchangeRates, setExchangeRates] = useState<Record<string, number>>({});
   const [availableCurrencies, setAvailableCurrencies] = useState<string[]>([]);
   const [currencyNames, setCurrencyNames] = useState<Record<string, string>>({});
+  const [rateHistory, setRateHistory] = useState<Record<string, RatePoint[]>>({});
+  const [historyTimestamp, setHistoryTimestamp] = useState<number | null>(null);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
   const [ratesUpdatedAt, setRatesUpdatedAt] = useState<number | null>(null);
   const [isRefreshingRates, setIsRefreshingRates] = useState(false);
   const [ratesError, setRatesError] = useState<string | null>(null);
   const isRefreshingRef = useRef(false);
+  const attemptedHistoryCodesRef = useRef<Set<string>>(new Set());
+  const currencyLinesRef = useRef<CurrencyLine[]>(initialCurrencyLines);
 
   // New State: specific flag to track if we have loaded from IndexedDB yet
   const [isInitialized, setIsInitialized] = useState(false);
@@ -83,6 +90,11 @@ export const CurrencyProvider = ({ children }: { children: ReactNode }) => {
 
     loadFromDB();
   }, []);
+
+  // Keep a ref to latest currency lines for manual refresh callbacks
+  useEffect(() => {
+    currencyLinesRef.current = currencyLines;
+  }, [currencyLines]);
 
   // B. SAVE STATE ON CHANGE (IndexedDB)
   useEffect(() => {
@@ -140,9 +152,91 @@ export const CurrencyProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [applyRates]);
 
+  // --- 4b. Fetch 30-day Historical Rates (Frankfurter, batched + IndexedDB 24h TTL) ---
+  const fetchHistoryForCodes = useCallback(async (codes: string[], force = false) => {
+    const uniqueCodes = Array.from(
+      new Set(codes.map((c) => c.toUpperCase()).filter((c) => c !== 'EUR'))
+    );
+    if (uniqueCodes.length === 0) return;
+
+    const targetCodes = force
+      ? uniqueCodes
+      : uniqueCodes.filter((code) => !attemptedHistoryCodesRef.current.has(code));
+    if (targetCodes.length === 0) return;
+
+    targetCodes.forEach((code) => attemptedHistoryCodesRef.current.add(code));
+
+    try {
+      const fetched = await fetchHistoricalRatesFrankfurter(targetCodes, 30);
+      if (Object.keys(fetched).length === 0) return;
+
+      const now = Date.now();
+      setHistoryTimestamp(now);
+      setRateHistory((prev) => {
+        const merged = { ...prev, ...fetched };
+        void saveHistoryCache({ timestamp: now, series: merged });
+        return merged;
+      });
+    } catch (error) {
+      // Allow retrying later when back online
+      targetCodes.forEach((code) => attemptedHistoryCodesRef.current.delete(code));
+      console.error('Failed to fetch 30-day history from Frankfurter.', error);
+    }
+  }, []);
+
+  useEffect(() => {
+    const loadHistory = async () => {
+      const cached = await loadHistoryCache();
+      if (cached && cached.series) {
+        setRateHistory(cached.series);
+        setHistoryTimestamp(cached.timestamp);
+      }
+      setHistoryLoaded(true);
+    };
+    void loadHistory();
+  }, []);
+
+  useEffect(() => {
+    if (!isInitialized || !historyLoaded) return;
+    const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+    const isFresh = historyTimestamp !== null && Date.now() - historyTimestamp < ONE_DAY_MS;
+    const nonBaseCodes = currencyLines.filter((l) => !l.isBase).map((l) => l.code);
+    const codesToFetch = (
+      isFresh ? nonBaseCodes.filter((code) => !rateHistory[code]) : nonBaseCodes
+    ).filter((code) => !attemptedHistoryCodesRef.current.has(code));
+
+    if (codesToFetch.length === 0) return;
+    let cancelled = false;
+    codesToFetch.forEach((code) => attemptedHistoryCodesRef.current.add(code));
+
+    void fetchHistoricalRatesFrankfurter(codesToFetch, 30)
+      .then((fetched) => {
+        if (cancelled || Object.keys(fetched).length === 0) return;
+        const now = Date.now();
+        setHistoryTimestamp(now);
+        setRateHistory((prev) => {
+          const merged = { ...prev, ...fetched };
+          void saveHistoryCache({ timestamp: now, series: merged });
+          return merged;
+        });
+      })
+      .catch((error) => {
+        codesToFetch.forEach((code) => attemptedHistoryCodesRef.current.delete(code));
+        console.error('Failed to fetch 30-day history from Frankfurter.', error);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currencyLines, isInitialized, historyLoaded, historyTimestamp, rateHistory]);
+
   const refreshRates = useCallback(async () => {
-    await fetchFreshRates(true);
-  }, [fetchFreshRates]);
+    const nonBaseCodes = currencyLinesRef.current.filter((l) => !l.isBase).map((l) => l.code);
+    await Promise.all([
+      fetchFreshRates(true),
+      nonBaseCodes.length > 0 ? fetchHistoryForCodes(nonBaseCodes, true) : Promise.resolve(),
+    ]);
+  }, [fetchFreshRates, fetchHistoryForCodes]);
 
   useEffect(() => {
     const ONE_DAY_MS = 24 * 60 * 60 * 1000;
@@ -280,6 +374,7 @@ export const CurrencyProvider = ({ children }: { children: ReactNode }) => {
     exchangeRates,
     availableCurrencies,
     currencyNames,
+    rateHistory,
     ratesUpdatedAt,
     isRefreshingRates,
     ratesError,

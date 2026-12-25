@@ -1,5 +1,6 @@
 // src/lib/api.ts
 import { ISO_FIAT_CURRENCIES } from '../utils/currencyData';
+import type { RatePoint } from '../utils/types';
 
 // Define the structure of the response from frankfurter.dev (old API)
 interface FrankfurterResponse {
@@ -56,6 +57,62 @@ export async function fetchExchangeRatesFrankFurterDev(): Promise<Record<string,
     }
 }
 
+
+interface FrankfurterSeriesResponse {
+  amount: number;
+  base: string;
+  start_date: string;
+  end_date: string;
+  rates: Record<string, Record<string, number>>;
+}
+
+function formatIsoDate(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * Fetches 30-day daily exchange rate series from the Frankfurter API (EUR base)
+ * in a single batched request. Currencies not covered by ECB/Frankfurter are omitted.
+ */
+export async function fetchHistoricalRatesFrankfurter(
+  symbols: string[],
+  days = 30
+): Promise<Record<string, RatePoint[]>> {
+  const uniqueSymbols = Array.from(
+    new Set(symbols.map((code) => code.toUpperCase()).filter((code) => code !== 'EUR'))
+  ).sort();
+
+  if (uniqueSymbols.length === 0) return {};
+
+  const endDate = new Date();
+  const startDate = new Date(endDate.getTime() - days * 24 * 60 * 60 * 1000);
+  const url = `https://api.frankfurter.dev/v1/${formatIsoDate(startDate)}..${formatIsoDate(endDate)}?from=EUR&to=${uniqueSymbols.join(',')}`;
+
+  const response = await fetch(url);
+  if (response.status === 404) {
+    // Frankfurter returns 404 when none of the requested currencies are supported.
+    return {};
+  }
+  if (!response.ok) {
+    throw new Error(`Frankfurter history API returned status ${response.status}: ${response.statusText}`);
+  }
+
+  const data: FrankfurterSeriesResponse = await response.json();
+  const series: Record<string, RatePoint[]> = {};
+  const sortedDates = Object.keys(data.rates || {}).sort();
+
+  for (const date of sortedDates) {
+    const dayRates = data.rates[date];
+    if (!dayRates) continue;
+    for (const [code, rate] of Object.entries(dayRates)) {
+      const upper = code.toUpperCase();
+      if (!series[upper]) series[upper] = [];
+      series[upper].push({ date, rate });
+    }
+  }
+
+  return series;
+}
 
 // --- FAWAZAHMED0 API FUNCTION (NEW) ---
 

@@ -5,6 +5,7 @@ import { useCurrency } from '../context/CurrencyContext';
 import { CurrencyLine as CurrencyLineType } from '../utils/types';
 import { Trash2, X, GripVertical } from 'lucide-react';
 import { getCountryCode } from '../utils/currencyData';
+import Sparkline from './Sparkline';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
@@ -14,7 +15,7 @@ interface CurrencyLineProps {
 }
 
 const CurrencyLine: React.FC<CurrencyLineProps> = ({ currency, disabled }) => {
-  const { updateValue, currencyLines, removeCurrencyLine, exchangeRates } = useCurrency();
+  const { updateValue, currencyLines, removeCurrencyLine, exchangeRates, rateHistory } = useCurrency();
 
   // DnD Kit Setup
   const {
@@ -105,10 +106,13 @@ const CurrencyLine: React.FC<CurrencyLineProps> = ({ currency, disabled }) => {
         </div>
       </div>
 
-      {/* Conversion Rate Info (1 EUR = X Curr) */}
+      {/* Conversion Rate Info (1 EUR = X Curr) and optional 30-day sparkline */}
       {!currency.isBase && rateForOneEuro && (
-        <div className="mt-2 px-1 text-xs font-medium text-gray-500 dark:text-gray-400 ml-8">
-          1€ = <span className="font-semibold">{rateForOneEuro.toFixed(4)}</span> {currency.code}
+        <div className="mt-2 px-1 flex items-center justify-between gap-2 text-xs font-medium text-gray-500 dark:text-gray-400 ml-8">
+          <span>
+            1€ = <span className="font-semibold">{rateForOneEuro.toFixed(4)}</span> {currency.code}
+          </span>
+          <Sparkline code={currency.code} points={rateHistory[currency.code] ?? []} />
         </div>
       )}
     </div>

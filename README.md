@@ -18,7 +18,7 @@ The application focuses on a clean, dynamic, and type-safe approach to handling 
   * **Pinned Base:** The EUR base line remains pinned at the top for consistent reference.
   * **Dynamic Lines:** Easily add or remove currencies. The UI prevents the removal of the last remaining currency or the base line.
 * **Enhanced UX & UI:**
-  * **Reference Rates:** Displays a discreet "1€ = X.XXXX" conversion rate inside each currency block for quick reference.
+  * **Reference Rates & 30-Day Trend:** Displays a discreet `1€ = X.XXXX` conversion rate inside each currency block alongside a lightweight inline SVG 30-day sparkline fetched in batch from **Frankfurter** (cached 24h in IndexedDB and gracefully omitted for non-ECB currencies).
   * **Flag Integration:** Uses the `flag-icons` library for instant visual identification of currencies.
   * **Refined Inputs:** Features right-aligned numeric inputs, "Clear" (X) buttons, and responsive layouts for mobile use.
   * **Responsive Footer:** Streamlined footer with semantic `Personal Page · Portfolio` navigation links, theme toggle, and mobile safe-area inset support.

@@ -1,6 +1,6 @@
 // frontend/lib/currencyDB.ts
 import { openDB, DBSchema } from 'idb';
-import { CurrencyLine, CachedRates } from '../utils/types';
+import { CurrencyLine, CachedRates, CachedHistory } from '../utils/types';
 
 interface CurrencyDB extends DBSchema {
   currencyLines: {
@@ -11,14 +11,20 @@ interface CurrencyDB extends DBSchema {
     key: string;
     value: CachedRates;
   };
+  historyCache: {
+    key: string;
+    value: CachedHistory;
+  };
 }
 
 const DB_NAME = 'currency-converter-db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const CURRENCY_LINES_STORE = 'currencyLines';
 const RATES_CACHE_STORE = 'ratesCache';
+const HISTORY_CACHE_STORE = 'historyCache';
 const CURRENCY_LINES_KEY = 'current';
 const RATES_CACHE_KEY = 'rates';
+const HISTORY_CACHE_KEY = 'history';
 
 let dbPromise: ReturnType<typeof openDB<CurrencyDB>> | null = null;
 
@@ -32,6 +38,9 @@ const getDB = () => {
         }
         if (!db.objectStoreNames.contains(RATES_CACHE_STORE)) {
           db.createObjectStore(RATES_CACHE_STORE);
+        }
+        if (!db.objectStoreNames.contains(HISTORY_CACHE_STORE)) {
+          db.createObjectStore(HISTORY_CACHE_STORE);
         }
       },
     });
@@ -86,5 +95,30 @@ export const saveRatesCache = async (cache: CachedRates): Promise<void> => {
     await db.put(RATES_CACHE_STORE, cache, RATES_CACHE_KEY);
   } catch (e) {
     console.error("Failed to save rates cache to IndexedDB", e);
+  }
+};
+
+// --- History Cache (30-day Frankfurter series) ---
+
+export const loadHistoryCache = async (): Promise<CachedHistory | null> => {
+  const db = await getDB();
+  if (!db) return null;
+
+  try {
+    return await db.get(HISTORY_CACHE_STORE, HISTORY_CACHE_KEY) ?? null;
+  } catch (e) {
+    console.error("Failed to load history cache from IndexedDB", e);
+    return null;
+  }
+};
+
+export const saveHistoryCache = async (cache: CachedHistory): Promise<void> => {
+  const db = await getDB();
+  if (!db) return;
+
+  try {
+    await db.put(HISTORY_CACHE_STORE, cache, HISTORY_CACHE_KEY);
+  } catch (e) {
+    console.error("Failed to save history cache to IndexedDB", e);
   }
 };

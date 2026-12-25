@@ -7,6 +7,16 @@ export interface CurrencyLine {
   isBase: boolean;
 }
 
+export interface RatePoint {
+  date: string;
+  rate: number;
+}
+
+export interface CachedHistory {
+  timestamp: number;
+  series: Record<string, RatePoint[]>;
+}
+
 // Define the structure for the Currency Context state
 export interface CurrencyContextType {
   isDarkMode: boolean;
@@ -15,6 +25,7 @@ export interface CurrencyContextType {
   exchangeRates: Record<string, number>;
   availableCurrencies: string[];
   currencyNames: Record<string, string>;
+  rateHistory: Record<string, RatePoint[]>;
   ratesUpdatedAt: number | null;
   isRefreshingRates: boolean;
   ratesError: string | null;

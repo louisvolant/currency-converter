@@ -1,12 +1,13 @@
 import { test, expect, type Page } from '@playwright/test';
 
 const MOCK_RATES = {
-  date: '2026-11-19',
+  date: '2026-12-25',
   eur: {
     eur: 1,
     usd: 1.1,
     gbp: 0.85,
     jpy: 165.5,
+    mad: 10.8,
   },
 };
 
@@ -15,6 +16,19 @@ const MOCK_NAMES = {
   usd: 'US Dollar',
   gbp: 'British Pound',
   jpy: 'Japanese Yen',
+  mad: 'Moroccan Dirham',
+};
+
+const MOCK_HISTORY = {
+  amount: 1,
+  base: 'EUR',
+  start_date: '2026-11-25',
+  end_date: '2026-12-25',
+  rates: {
+    '2026-11-25': { USD: 1.0 },
+    '2026-12-10': { USD: 1.05 },
+    '2026-12-25': { USD: 1.1 },
+  },
 };
 
 async function mockCurrencyApi(page: Page) {
@@ -37,6 +51,21 @@ async function mockCurrencyApi(page: Page) {
       return;
     }
     await route.abort();
+  });
+
+  await page.route('https://api.frankfurter.dev/**', async (route) => {
+    const url = new URL(route.request().url());
+    const to = (url.searchParams.get('to') || '').split(',').filter(Boolean);
+    const hasUsd = to.includes('USD');
+    if (!hasUsd) {
+      await route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(MOCK_HISTORY),
+    });
   });
 }
 
@@ -84,6 +113,28 @@ test.describe('Currency Converter', () => {
     await expect(page.getByLabel('Value for USD')).toHaveCount(0);
 
     expect(pageErrors).toEqual([]);
+  });
+
+  test('renders 30-day Frankfurter sparkline and omits it for unsupported currencies', async ({ page }) => {
+    await page.goto('/');
+
+    // Add USD (covered by Frankfurter mock)
+    await page.getByRole('button', { name: 'Add Currency' }).click();
+    await page.getByPlaceholder('Search currency (USD, Euro, Yen...)').fill('USD');
+    await page.getByRole('button', { name: /USD.*US Dollar/i }).click();
+
+    const usdSparkline = page.getByTestId('sparkline-USD');
+    await expect(usdSparkline).toBeVisible();
+    await expect(usdSparkline).toContainText('+10.00%');
+    await expect(usdSparkline.locator('svg polyline')).toBeVisible();
+
+    // Add MAD (not covered by Frankfurter mock) — falls back gracefully without a chart
+    await page.getByRole('button', { name: 'Add Currency' }).click();
+    await page.getByPlaceholder('Search currency (USD, Euro, Yen...)').fill('MAD');
+    await page.getByRole('button', { name: /MAD.*Moroccan Dirham/i }).click();
+
+    await expect(page.getByText('1€ = 10.8000 MAD')).toBeVisible();
+    await expect(page.getByTestId('sparkline-MAD')).toHaveCount(0);
   });
 
   test('displays cache age and allows forcing a rates refresh', async ({ page }) => {
