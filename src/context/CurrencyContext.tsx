@@ -1,6 +1,6 @@
 // src/context/CurrencyContext.tsx
 
-import React, { createContext, useState, useContext, useEffect, ReactNode } from 'react';
+import React, { createContext, useState, useContext, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { CurrencyLine, CurrencyContextType, CachedRates } from '../utils/types';
 import {
     fetchExchangeRatesFawazahmed0
@@ -61,6 +61,10 @@ export const CurrencyProvider = ({ children }: { children: ReactNode }) => {
   const [exchangeRates, setExchangeRates] = useState<Record<string, number>>({});
   const [availableCurrencies, setAvailableCurrencies] = useState<string[]>([]);
   const [currencyNames, setCurrencyNames] = useState<Record<string, string>>({});
+  const [ratesUpdatedAt, setRatesUpdatedAt] = useState<number | null>(null);
+  const [isRefreshingRates, setIsRefreshingRates] = useState(false);
+  const [ratesError, setRatesError] = useState<string | null>(null);
+  const isRefreshingRef = useRef(false);
 
   // New State: specific flag to track if we have loaded from IndexedDB yet
   const [isInitialized, setIsInitialized] = useState(false);
@@ -89,65 +93,78 @@ export const CurrencyProvider = ({ children }: { children: ReactNode }) => {
     saveToDB();
   }, [currencyLines, isInitialized]);
 
-  // --- 4. Fetch Exchange Rates (Major Update with IndexedDB + TTL) ---
-  useEffect(() => {
-        const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+  // --- 4. Fetch Exchange Rates (IndexedDB + 24h TTL + Manual Refresh) ---
+  const applyRates = useCallback((ratesData: Record<string, number>, namesData: Record<string, string>, timestamp: number) => {
+    setExchangeRates(ratesData);
+    setCurrencyNames(namesData);
+    setAvailableCurrencies(Object.keys(ratesData).sort());
+    setRatesUpdatedAt(timestamp);
 
-        const loadAndFetchRates = async () => {
-            let ratesData: Record<string, number> = {};
-            let namesData: Record<string, string> = {};
-            let isCacheValid = false;
-
-            // 1. Check IndexedDB cache first
-            const cached = await loadRatesCache();
-            if (cached) {
-                // Always use cached data if available (even if expired)
-                ratesData = cached.rates;
-                namesData = cached.names;
-
-                // Check if cache is still valid (< 24h)
-                if (Date.now() - cached.timestamp < ONE_DAY_MS) {
-                    isCacheValid = true;
-                    console.log("Using cached rates and names from IndexedDB.");
-                } else {
-                    console.log("IndexedDB cache expired (>24h), will try to refresh in background.");
-                }
-            }
-
-            // 2. Fetch fresh data if cache is expired or missing
-            if (!isCacheValid) {
-                try {
-                    console.log("Fetching fresh rates and names from Fawazahmed0 API...");
-
-                    const apiData = await fetchExchangeRatesFawazahmed0();
-                    ratesData = apiData.rates;
-                    namesData = apiData.names;
-
-                    // 3. Store fresh data in IndexedDB
-                    if (Object.keys(ratesData).length > 0) {
-                        const newCache: CachedRates = {
-                            timestamp: Date.now(),
-                            rates: ratesData,
-                            names: namesData,
-                        };
-                        await saveRatesCache(newCache);
-                        console.log("Rates cache updated in IndexedDB.");
-                    }
-                } catch (error) {
-                    console.error("Failed to fetch fresh rates (will use stale cache if available).", error);
-                    // If fetch fails, we keep the stale data from step 1
-                }
-            }
-
-            // Only update state if we have valid data (stale or fresh)
-            if (Object.keys(ratesData).length > 0) {
-                setExchangeRates(ratesData);
-                setCurrencyNames(namesData);
-                setAvailableCurrencies(Object.keys(ratesData).sort());
-            }
+    // Recalculate non-base lines against the current EUR value when fresh rates arrive
+    setCurrencyLines((prevLines) => {
+      const baseValue = prevLines.find((line) => line.isBase)?.value ?? 1;
+      return prevLines.map((line) => {
+        if (line.isBase || !ratesData[line.code]) return line;
+        return {
+          ...line,
+          value: parseFloat((baseValue * ratesData[line.code]).toFixed(4)),
         };
-        loadAndFetchRates();
-    }, []);
+      });
+    });
+  }, []);
+
+  const fetchFreshRates = useCallback(async (showSpinner: boolean) => {
+    if (isRefreshingRef.current) return;
+    isRefreshingRef.current = true;
+    if (showSpinner) setIsRefreshingRates(true);
+    setRatesError(null);
+
+    try {
+      const apiData = await fetchExchangeRatesFawazahmed0();
+      if (Object.keys(apiData.rates).length > 0) {
+        const now = Date.now();
+        const newCache: CachedRates = {
+          timestamp: now,
+          rates: apiData.rates,
+          names: apiData.names,
+        };
+        await saveRatesCache(newCache);
+        applyRates(apiData.rates, apiData.names, now);
+      }
+    } catch (error) {
+      console.error('Failed to fetch fresh rates (keeping cached rates if available).', error);
+      setRatesError('Unable to refresh rates. Showing cached data.');
+    } finally {
+      isRefreshingRef.current = false;
+      if (showSpinner) setIsRefreshingRates(false);
+    }
+  }, [applyRates]);
+
+  const refreshRates = useCallback(async () => {
+    await fetchFreshRates(true);
+  }, [fetchFreshRates]);
+
+  useEffect(() => {
+    const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+    const loadAndFetchRates = async () => {
+      let isCacheValid = false;
+
+      const cached = await loadRatesCache();
+      if (cached && Object.keys(cached.rates).length > 0) {
+        applyRates(cached.rates, cached.names, cached.timestamp);
+        if (Date.now() - cached.timestamp < ONE_DAY_MS) {
+          isCacheValid = true;
+        }
+      }
+
+      if (!isCacheValid) {
+        await fetchFreshRates(true);
+      }
+    };
+
+    loadAndFetchRates();
+  }, [applyRates, fetchFreshRates]);
 
   // --- 5. Action Functions ---
   const addCurrencyLine = (code?: string) => {
@@ -263,6 +280,10 @@ export const CurrencyProvider = ({ children }: { children: ReactNode }) => {
     exchangeRates,
     availableCurrencies,
     currencyNames,
+    ratesUpdatedAt,
+    isRefreshingRates,
+    ratesError,
+    refreshRates,
     addCurrencyLine,
     updateValue,
     updateCurrencyCode,

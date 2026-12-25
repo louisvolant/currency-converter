@@ -12,7 +12,7 @@ The application focuses on a clean, dynamic, and type-safe approach to handling 
 * **Smart API & Filtering Strategy:**
   * **Primary API:** Fetches high-precision exchange rates and currency names from the **Fawazahmed0 API**.
   * **ISO FIAT Filtering:** To ensure a clean financial tool, the app automatically filters out cryptocurrencies (coins) and obsolete tokens, displaying only official **ISO 4217 Fiat currencies**.
-  * **Caching:** Data is cached in **IndexedDB** for 24 hours to ensure instant availability, offline persistence (especially on iOS PWAs), and minimal API overhead.
+  * **Caching & Manual Refresh:** Data is cached in **IndexedDB** for 24 hours for instant availability and offline persistence (especially on iOS PWAs). The UI displays the relative cache age and provides a manual **Refresh** button with graceful offline error handling.
 * **Interactive List Management:**
   * **Drag & Drop Reordering:** Powered by `@dnd-kit`, users can reorder their currency list with intuitive touch gestures (long-press) or mouse drags.
   * **Pinned Base:** The EUR base line remains pinned at the top for consistent reference.

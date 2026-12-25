@@ -15,6 +15,10 @@ export interface CurrencyContextType {
   exchangeRates: Record<string, number>;
   availableCurrencies: string[];
   currencyNames: Record<string, string>;
+  ratesUpdatedAt: number | null;
+  isRefreshingRates: boolean;
+  ratesError: string | null;
+  refreshRates: () => Promise<void>;
   addCurrencyLine: (code?: string) => void;
   updateValue: (id: number, newValue: string) => void;
   updateCurrencyCode: (id: number, newCode: string) => void;

@@ -86,6 +86,60 @@ test.describe('Currency Converter', () => {
     expect(pageErrors).toEqual([]);
   });
 
+  test('displays cache age and allows forcing a rates refresh', async ({ page }) => {
+    let usdRate = 1.1;
+    let shouldFail = false;
+
+    await page.route('https://cdn.jsdelivr.net/**', async (route) => {
+      if (shouldFail) {
+        await route.abort('failed');
+        return;
+      }
+      const url = route.request().url();
+      if (url.endsWith('/currencies/eur.json')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            date: '2026-12-25',
+            eur: { ...MOCK_RATES.eur, usd: usdRate },
+          }),
+        });
+        return;
+      }
+      if (url.endsWith('/currencies.json')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(MOCK_NAMES),
+        });
+        return;
+      }
+      await route.abort();
+    });
+
+    await page.goto('/');
+    await expect(page.getByTestId('rates-cache-age')).toHaveText(/Updated just now/);
+
+    // Add USD at initial rate 1.1
+    await page.getByRole('button', { name: 'Add Currency' }).click();
+    await page.getByPlaceholder('Search currency (USD, Euro, Yen...)').fill('USD');
+    await page.getByRole('button', { name: /USD.*US Dollar/i }).click();
+    await expect(page.getByLabel('Value for USD')).toHaveValue('1.1');
+
+    // Force refresh with a new rate 1.25
+    usdRate = 1.25;
+    await page.getByRole('button', { name: 'Refresh exchange rates' }).click();
+    await expect(page.getByLabel('Value for USD')).toHaveValue('1.25');
+    await expect(page.getByText('1€ = 1.2500 USD')).toBeVisible();
+
+    // Failing refresh keeps cached data and shows inline warning
+    shouldFail = true;
+    await page.getByRole('button', { name: 'Refresh exchange rates' }).click();
+    await expect(page.getByRole('alert')).toContainText('Unable to refresh rates');
+    await expect(page.getByLabel('Value for USD')).toHaveValue('1.25');
+  });
+
   test('toggles dark mode and exposes personal footer links', async ({ page }) => {
     await page.goto('/');
 
